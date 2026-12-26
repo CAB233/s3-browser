@@ -8,12 +8,12 @@
     "deploy": "deno task build && deno run -A npm:wrangler deploy"
   },
   "imports": {
-    "@astrojs/check": "npm:@astrojs/check@^0.9.10",
-    "@astrojs/cloudflare": "npm:@astrojs/cloudflare@^14.4.0",
-    "astro": "npm:astro@^7.4.0",
+    "@astrojs/check": "npm:@astrojs/check@^0.9.12",
+    "@astrojs/cloudflare": "npm:@astrojs/cloudflare@^14.4.11",
+    "astro": "npm:astro@^7.5.3",
     "s3mini": "npm:s3mini@^1.0.3",
     "typescript": "npm:typescript@^6.0.3",
-    "wrangler": "npm:wrangler@^4.151.1"
+    "wrangler": "npm:wrangler@^4.177.0"
   },
   "fmt": {
     "useTabs": false,
