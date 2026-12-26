@@ -29,10 +29,16 @@
    deno install
    ```
 
-3. Configure Environment Variables
-   ```
+3. Configure environment variables and Worker configuration
+   ```bash
    cp .dev.vars.example .dev.vars
+   cp cloudflare.config.ts.example cloudflare.config.ts
    ```
+
+   Edit `.dev.vars` with your S3 credentials. `cloudflare.config.ts` requires
+   `compatibilityDate` to be `2026-08-04` or later and declares required secrets
+   via `bindings.secret()` in `worker.env` so local `.dev.vars` values and
+   Cloudflare Workers secrets are available at runtime.
 
 4. Run the application
    ```bash
@@ -40,30 +46,45 @@
    ```
 
    Use `deno task check` for type checking, `deno task build` to check types and
-   build, and `deno task preview` to preview the production build locally.
+   build, and `deno task preview` to build and preview the production Worker
+   locally via `astro preview`.
 
 ### Deploy to Cloudflare Workers
 
-1. Configure Wrangler configuration file
+1. Configure Cloudflare Workers configuration file
    ```bash
-   cp wrangler.toml.example wrangler.toml
+   cp cloudflare.config.ts.example cloudflare.config.ts
    ```
 
-2. Configure Secrets
+   Update `worker.name`, `worker.compatibilityDate` (`>= 2026-08-04`), optional
+   routes/triggers, and `bindings.secret()` declarations in `worker.env` (used
+   for both local `.dev.vars` and deployed Workers secrets).
 
-   Before deploying, ensure you have set the required secret environment variables in your Cloudflare dashboard or via wrangler:
+2. Authenticate with Cloudflare (first time only)
    ```bash
-   deno run -A npm:wrangler secret put BUCKET_ENDPOINT
-   deno run -A npm:wrangler secret put BUCKET_REGION
-   deno run -A npm:wrangler secret put BUCKET_ACCESS_KEY_ID
-   deno run -A npm:wrangler secret put BUCKET_SECRET_ACCESS_KEY
-   deno run -A npm:wrangler secret put BUCKET_DOWNLOAD_URL
+   deno run -A npm:cf auth login
    ```
 
-3. Build and Deploy
+3. Configure Secrets
+
+   Before deploying, ensure you have set the required secret environment
+   variables in your Cloudflare dashboard or via the `cf` CLI (replace
+   `<WORKER_NAME>` with `worker.name` from `cloudflare.config.ts`):
+   ```bash
+   deno run -A npm:cf workers secrets update BUCKET_ENDPOINT --worker <WORKER_NAME>
+   deno run -A npm:cf workers secrets update BUCKET_REGION --worker <WORKER_NAME>
+   deno run -A npm:cf workers secrets update BUCKET_ACCESS_KEY_ID --worker <WORKER_NAME>
+   deno run -A npm:cf workers secrets update BUCKET_SECRET_ACCESS_KEY --worker <WORKER_NAME>
+   deno run -A npm:cf workers secrets update BUCKET_DOWNLOAD_URL --worker <WORKER_NAME>
+   ```
+
+4. Build and Deploy
    ```bash
    deno task deploy
    ```
+
+   `deno task deploy` runs `deno task build` and deploys the prebuilt output
+   with `cf deploy --prebuilt`.
 
 ## Environment Variables
 
@@ -85,16 +106,18 @@ for all directories. An empty value keeps the default policy: 30 seconds of
 freshness and another 60 seconds of stale content while refreshing in the
 background.
 
-Set `CACHE_BYPASS_PREFIXES` in `.dev.vars`:
+Set `CACHE_BYPASS_PREFIXES` in `.dev.vars` (and declare it with
+`bindings.secret()` in `cloudflare.config.ts` `worker.env` when testing
+locally):
 
 ```dotenv
 CACHE_BYPASS_PREFIXES=/live/,/updates/
 ```
 
-Or set it via wrangler:
+Or set it via the `cf` CLI:
 
-```
-deno run -A npm:wrangler secret put CACHE_BYPASS_PREFIXES
+```bash
+deno run -A npm:cf workers secrets update CACHE_BYPASS_PREFIXES --worker <WORKER_NAME>
 ```
 
 ## License

@@ -1,6 +1,19 @@
+import { createRequire } from 'node:module';
 import { defineConfig, envField } from 'astro/config';
 import cloudflare from '@astrojs/cloudflare';
 import { cacheCloudflare } from '@astrojs/cloudflare/cache';
+
+// Preload lightningcss before @cloudflare/config calls node:module.registerHooks,
+// whose load hook in Deno 2 breaks subsequent CJS .node native addon requires.
+try {
+  const requireFromRoot = createRequire(import.meta.url);
+  const vitePkg = createRequire(
+    requireFromRoot.resolve('astro/package.json'),
+  ).resolve('vite/package.json');
+  createRequire(vitePkg)('lightningcss');
+} catch {
+  // Ignore if Vite no longer bundles lightningcss.
+}
 
 export default defineConfig({
   output: 'server',

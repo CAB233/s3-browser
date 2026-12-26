@@ -29,10 +29,16 @@
    deno install
    ```
 
-3. 配置环境变量
-   ```
+3. 配置环境变量与 Worker 配置
+   ```bash
    cp .dev.vars.example .dev.vars
+   cp cloudflare.config.ts.example cloudflare.config.ts
    ```
+
+   在 `.dev.vars` 中填写你的 S3 凭据。`cloudflare.config.ts` 要求
+   `compatibilityDate` 为 `2026-08-04` 或更晚日期，并通过 `worker.env` 中的
+   `bindings.secret()` 声明所需密钥，以确保本地 `.dev.vars` 和 Cloudflare
+   Workers 密钥在运行时可用。
 
 4. 运行应用
    ```bash
@@ -40,30 +46,44 @@
    ```
 
    使用 `deno task check` 检查类型，`deno task build` 检查类型并构建，
-   `deno task preview` 在本地预览生产构建。
+   `deno task preview` 通过 `astro preview` 在本地构建并预览生产 Worker。
 
 ### 部署到 Cloudflare Workers
 
-1. 配置 Wrangler
+1. 配置 Cloudflare Workers 配置文件
    ```bash
-   cp wrangler.toml.example wrangler.toml
+   cp cloudflare.config.ts.example cloudflare.config.ts
    ```
 
-2. 配置密钥
+   更新 `worker.name`、`worker.compatibilityDate`（`>= 2026-08-04`）、可选的
+   路由/触发器以及 `worker.env` 中的 `bindings.secret()` 声明（同时用于本地
+   `.dev.vars` 和已部署的 Workers 密钥）。
 
-   在部署之前，请确保已在 Cloudflare 控制面板或通过 wrangler 设置了所需的密钥环境变量：
+2. 登录 Cloudflare（仅首次需要）
    ```bash
-   deno run -A npm:wrangler secret put BUCKET_ENDPOINT
-   deno run -A npm:wrangler secret put BUCKET_REGION
-   deno run -A npm:wrangler secret put BUCKET_ACCESS_KEY_ID
-   deno run -A npm:wrangler secret put BUCKET_SECRET_ACCESS_KEY
-   deno run -A npm:wrangler secret put BUCKET_DOWNLOAD_URL
+   deno run -A npm:cf auth login
    ```
 
-3. 构建并部署
+3. 配置密钥
+
+   在部署之前，请确保已在 Cloudflare 控制面板或通过 `cf` CLI 设置了所需的
+   密钥环境变量（将 `<WORKER_NAME>` 替换为 `cloudflare.config.ts` 中的
+   `worker.name`）：
+   ```bash
+   deno run -A npm:cf workers secrets update BUCKET_ENDPOINT --worker <WORKER_NAME>
+   deno run -A npm:cf workers secrets update BUCKET_REGION --worker <WORKER_NAME>
+   deno run -A npm:cf workers secrets update BUCKET_ACCESS_KEY_ID --worker <WORKER_NAME>
+   deno run -A npm:cf workers secrets update BUCKET_SECRET_ACCESS_KEY --worker <WORKER_NAME>
+   deno run -A npm:cf workers secrets update BUCKET_DOWNLOAD_URL --worker <WORKER_NAME>
+   ```
+
+4. 构建并部署
    ```bash
    deno task deploy
    ```
+
+   `deno task deploy` 会运行 `deno task build`，并通过 `cf deploy --prebuilt`
+   部署预构建产物。
 
 ## 环境变量
 
@@ -83,14 +103,17 @@
 设置为 `/` 可让所有目录绕过缓存。留空时沿用默认策略：30 秒有效期，加上
 60 秒后台刷新期。
 
-`.dev.vars` 中设置 `CACHE_BYPASS_PREFIXES`：
+在 `.dev.vars` 中设置 `CACHE_BYPASS_PREFIXES`（本地测试时需在
+`cloudflare.config.ts` 的 `worker.env` 中使用 `bindings.secret()` 声明）：
+
 ```dotenv
 CACHE_BYPASS_PREFIXES=/live/,/updates/
 ```
 
-或通过 wrangler 设置：
-```
-deno run -A npm:wrangler secret put CACHE_BYPASS_PREFIXES
+或通过 `cf` CLI 设置：
+
+```bash
+deno run -A npm:cf workers secrets update CACHE_BYPASS_PREFIXES --worker <WORKER_NAME>
 ```
 
 ## 许可证

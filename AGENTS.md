@@ -2,7 +2,7 @@
 
 ## 1. Project Overview
 
-This is an **Astro 7 + Deno 2** project that lists S3-compatible bucket contents as a web index. It runs on **Cloudflare Workers** using the `@astrojs/cloudflare` adapter in server output mode.
+This is an **Astro 7 + Deno 2** project that lists S3-compatible bucket contents as a web index. It runs on **Cloudflare Workers** using the `@astrojs/cloudflare` v15 adapter (with the Cloudflare `cf` CLI) in server output mode.
 
 ## 2. Build Commands
 
@@ -15,17 +15,17 @@ deno install
 # Local development server
 deno task dev
 
-# Build with TypeScript check
+# Build with TypeScript check (emits .cloudflare/output/v1/)
 deno task build
 
-# Deploy to Cloudflare Workers
+# Deploy to Cloudflare Workers (builds then runs cf deploy --prebuilt)
 deno task deploy
 ```
 
 ### Development Variations
 
 ```bash
-# Preview the production Worker (builds dist/ first)
+# Preview the production Worker (builds and runs astro preview serving .cloudflare/output/v1/)
 deno task preview
 ```
 
@@ -33,17 +33,20 @@ deno task preview
 
 1. Copy `.dev.vars.example` to `.dev.vars`
 2. Fill in S3 credentials and configuration
-3. For Cloudflare deployment, also copy `wrangler.toml.example` to `wrangler.toml`
+3. Copy `cloudflare.config.ts.example` to `cloudflare.config.ts` (required for both Cloudflare deployment and local `workerd` `.dev.vars` secret bindings; ensure `compatibilityDate` is `2026-08-04` or later and secrets are declared via `bindings.secret()` in `worker.env`)
 
 ### Secrets Management
 
 ```bash
+# Authenticate with Cloudflare (first time only)
+deno run -A npm:cf auth login
+
 # Set secrets for Cloudflare Workers
-deno run -A npm:wrangler secret put BUCKET_ENDPOINT
-deno run -A npm:wrangler secret put BUCKET_REGION
-deno run -A npm:wrangler secret put BUCKET_ACCESS_KEY_ID
-deno run -A npm:wrangler secret put BUCKET_SECRET_ACCESS_KEY
-deno run -A npm:wrangler secret put BUCKET_DOWNLOAD_URL
+deno run -A npm:cf workers secrets update BUCKET_ENDPOINT --worker <WORKER_NAME>
+deno run -A npm:cf workers secrets update BUCKET_REGION --worker <WORKER_NAME>
+deno run -A npm:cf workers secrets update BUCKET_ACCESS_KEY_ID --worker <WORKER_NAME>
+deno run -A npm:cf workers secrets update BUCKET_SECRET_ACCESS_KEY --worker <WORKER_NAME>
+deno run -A npm:cf workers secrets update BUCKET_DOWNLOAD_URL --worker <WORKER_NAME>
 ```
 
 ## 3. Code Style Guidelines
@@ -182,7 +185,7 @@ const { breadCrums, requestPath } = Astro.props;
 deno lint
 ```
 
-Linting is configured in `deno.json` to include `src/` and exclude `dist/`.
+Linting is configured in `deno.json` to include `src/` and exclude build output directories (`dist/`, `.cloudflare/`).
 
 ### CSS Styling
 
@@ -214,11 +217,13 @@ Linting is configured in `deno.json` to include `src/` and exclude `dist/`.
 │   │   └── index.ts           # Redirect/trailing slash handling
 │   └── pages/           # Astro pages (file-based routing)
 │       └── [...index].astro   # Catch-all route for bucket paths
-├── public/              # Static assets
-├── astro.config.ts      # Astro configuration
-├── deno.json            # Deno configuration and tasks
-├── tsconfig.json        # Astro type-checking configuration
-└── wrangler.toml        # Cloudflare Workers configuration
+├── public/                       # Static assets
+├── .cloudflare/                  # Generated build output (.cloudflare/output/v1/) & types (gitignored)
+├── astro.config.ts               # Astro configuration (@astrojs/cloudflare v15)
+├── cloudflare.config.ts          # Cloudflare Workers configuration (gitignored)
+├── cloudflare.config.ts.example  # Cloudflare Workers configuration template
+├── deno.json                     # Deno configuration and tasks
+└── tsconfig.json                 # Astro type-checking configuration
 ```
 
 ### Key Patterns
@@ -248,15 +253,17 @@ to an empty string. Each path matches a directory and its descendants.
 
 ### Configuration Files
 
-- **`.dev.vars`**: Local development (gitignored)
-- **`wrangler.toml`**: Cloudflare deployment config (gitignored, use example)
-- **`astro.config.ts`**: Defines env schema for type safety
+- **`.dev.vars`**: Local development secrets (gitignored; keys must be declared via `bindings.secret()` in `cloudflare.config.ts` `worker.env` to be exposed to local `workerd`)
+- **`cloudflare.config.ts`**: Cloudflare Workers deployment & runtime config (gitignored, copy from `cloudflare.config.ts.example`; requires `compatibilityDate >= '2026-08-04'` and `bindings.secret()` in `worker.env`)
+- **`cloudflare.config.ts.example`**: Tracked template for Cloudflare Workers configuration
+- **`astro.config.ts`**: Defines env schema for type safety and `@astrojs/cloudflare` v15 adapter
 
 ### Cloudflare Secrets
 
-Secrets must be set via Wrangler CLI for Cloudflare Workers:
+Authenticate once and set secrets via the Cloudflare `cf` CLI:
 ```bash
-deno run -A npm:wrangler secret put <VARIABLE_NAME>
+deno run -A npm:cf auth login
+deno run -A npm:cf workers secrets update <VARIABLE_NAME> --worker <WORKER_NAME>
 ```
 
 ### README Maintenance
@@ -268,4 +275,4 @@ deno run -A npm:wrangler secret put <VARIABLE_NAME>
 
 ---
 
-**Last Updated**: 2026-10-04
+**Last Updated**: 2026-12-26

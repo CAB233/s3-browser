@@ -1,0 +1,31 @@
+import { bindings, defineConfig } from 'cf/config';
+// import { bindings, defineConfig, triggers } from 'cf/config';
+
+export default defineConfig({
+  worker: {
+    name: 's3-browser',
+    compatibilityDate: '2026-12-26',
+    workersDev: false,
+    placement: {
+      mode: 'smart',
+    },
+    // Optional: bind to a custom route (uncomment `triggers` import above)
+    // triggers: [
+    //   triggers.fetch({
+    //     pattern: 'files.example.com/*',
+    //     zone: 'example.com',
+    //   }),
+    // ],
+    env: {
+      BUCKET_ENDPOINT: bindings.secret(),
+      BUCKET_REGION: bindings.secret(),
+      BUCKET_ACCESS_KEY_ID: bindings.secret(),
+      BUCKET_SECRET_ACCESS_KEY: bindings.secret(),
+      BUCKET_DOWNLOAD_URL: bindings.secret(),
+      // Optional: uncomment if set as a Cloudflare secret (defaults to '')
+      // CACHE_BYPASS_PREFIXES: bindings.secret(),
+      // Optional: set 'false' to allow search engine indexing (default: true)
+      // DISABLE_SE_INDEX: bindings.text('false'),
+    },
+  },
+});
