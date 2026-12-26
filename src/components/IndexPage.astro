@@ -93,21 +93,29 @@ const timeAriaSort: AriaSort = sort === 'time' ? sortDirection : undefined;
 
 <header>
   <div class="wrapper">
-    <div class="breadcrumbs-label" aria-hidden="true">Folder Path</div>
-    <h1 class="visually-hidden">Index of {requestPath}</h1>
-    <nav class="breadcrumb" aria-label="Breadcrumbs">
-      <ol>
-        {breadCrums.map((crumb, index) => (
-          <li>
-            <a
-              href={crumb.path}
-              aria-current={index === breadCrums.length - 1
-                ? 'page'
-                : undefined}
-            >{crumb.name}</a>
-          </li>
-        ))}
-      </ol>
+    <div class="breadcrumbs">Folder Path</div>
+    <nav aria-label="Breadcrumbs">
+      <h1>
+        {breadCrums.map((crumb, index) => {
+          const isCurrent = index === breadCrums.length - 1;
+          return (
+            (!!index && (
+              <>
+                <a
+                  href={crumb.path}
+                  aria-current={isCurrent ? 'page' : undefined}
+                >{crumb.name}</a>
+                <span aria-hidden="true">/</span>
+              </>
+            )) || (
+              <a
+                href={crumb.path}
+                aria-current={isCurrent ? 'page' : undefined}
+              >{crumb.name}</a>
+            )
+          );
+        })}
+      </h1>
     </nav>
   </div>
 </header>
@@ -145,138 +153,134 @@ const timeAriaSort: AriaSort = sort === 'time' ? sortDirection : undefined;
         </span>
       </div>
 
-      <search class="filter-container">
-        <label for="filter" class="visually-hidden">
-          Filter files and directories
-        </label>
-        <Fragment set:html={Search} />
-        <input
-          type="search"
-          placeholder="Search"
-          id="filter"
-          value={viewParams.filter}
-          autocorrect="off"
-          autocapitalize="none"
-          spellcheck="false"
-          enterkeyhint="search"
-        />
-        <div id="filter-status" role="status" class="visually-hidden"></div>
-      </search>
-
-      <div class="layout-toggle">
-        <a
-          href={listUrl}
-          class:list={['layout', { current: layout === 'list' }]}
-          aria-current={layout === 'list' ? 'page' : undefined}
-        >
-          <Fragment set:html={List} />
-          List
-        </a>
-        <a
-          href={gridUrl}
-          class:list={['layout', { current: layout === 'grid' }]}
-          aria-current={layout === 'grid' ? 'page' : undefined}
-        >
-          <Fragment set:html={Grid} />
-          Grid
-        </a>
-      </div>
+      <a
+        href={listUrl}
+        class:list={['layout', { current: layout === 'list' }]}
+        aria-current={layout === 'list' ? 'page' : undefined}
+      >
+        <Fragment set:html={List} />
+        List
+      </a>
+      <a
+        href={gridUrl}
+        class:list={['layout', { current: layout === 'grid' }]}
+        aria-current={layout === 'grid' ? 'page' : undefined}
+      >
+        <Fragment set:html={Grid} />
+        Grid
+      </a>
     </div>
 
     {layout === 'list' ? (
       <div class="listing">
         <!-- List View -->
-        <div
-          class="table-wrapper"
-          tabindex="0"
-          role="region"
-          aria-labelledby="listing-caption"
-        >
-          <table aria-describedby="summary">
-            <caption id="listing-caption" class="visually-hidden">
-              Files and directories in {requestPath}
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col" class="col-name" aria-sort={nameAriaSort}>
-                  <a
-                    href={directorySortUrl}
-                    class:list={['icon', { sort: sort !== 'namedirfirst' }]}
-                    aria-label="Sort names with directories first"
-                  >
-                    <Fragment
-                      set:html={sort === 'namedirfirst' && order === 'desc'
-                        ? DownArrow
-                        : UpArrow}
-                    />
-                  </a>
-                  <a href={nameSortUrl} class="sort-header">
-                    Name<Fragment set:html={nameIndicator} />
-                  </a>
-                </th>
-                <th scope="col" class="col-size" aria-sort={sizeAriaSort}>
-                  <a href={sizeSortUrl} class="sort-header">
-                    Size<Fragment set:html={sizeIndicator} />
-                  </a>
-                </th>
-                <th
-                  scope="col"
-                  class="col-modified hideable"
-                  aria-sort={timeAriaSort}
+        <table aria-describedby="summary">
+          <caption class="visually-hidden">
+            Files and directories in {requestPath}
+          </caption>
+          <thead>
+            <tr>
+              <th></th>
+              <th scope="col" aria-sort={nameAriaSort}>
+                <a
+                  href={directorySortUrl}
+                  class:list={['icon', { sort: sort !== 'namedirfirst' }]}
+                  aria-label="Sort names with directories first"
+                  title="Directories first"
                 >
-                  <a href={timeSortUrl} class="sort-header">
-                    Modified<Fragment set:html={timeIndicator} />
+                  <Fragment
+                    set:html={sort === 'namedirfirst' && order === 'desc'
+                      ? DownArrow
+                      : UpArrow}
+                  />
+                </a>
+                <a href={nameSortUrl} class="sort-header">Name<Fragment
+                    set:html={nameIndicator}
+                  /></a>
+                <search class="filter-container">
+                  <label for="filter" class="visually-hidden">
+                    Filter files and directories
+                  </label>
+                  <Fragment set:html={Search} />
+                  <input
+                    type="search"
+                    placeholder="Search"
+                    id="filter"
+                    value={viewParams.filter}
+                    autocorrect="off"
+                    autocapitalize="none"
+                    spellcheck="false"
+                    enterkeyhint="search"
+                  />
+                  <div
+                    id="filter-status"
+                    role="status"
+                    class="visually-hidden"
+                  >
+                  </div>
+                </search>
+              </th>
+              <th scope="col" aria-sort={sizeAriaSort}>
+                <a href={sizeSortUrl} class="sort-header">Size<Fragment
+                    set:html={sizeIndicator}
+                  /></a>
+              </th>
+              <th scope="col" class="hideable" aria-sort={timeAriaSort}>
+                <a href={timeSortUrl} class="sort-header">Modified<Fragment
+                    set:html={timeIndicator}
+                  /></a>
+              </th>
+              <th class="hideable"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {requestPath !== '/' && (
+              <tr>
+                <td />
+                <td>
+                  <a href="..">
+                    <Fragment set:html={Up} />
+                    <span class="go-up">Up</span>
                   </a>
-                </th>
+                </td>
+                <td />
+                <td class="hideable" />
+                <td class="hideable" />
               </tr>
-            </thead>
-            <tbody>
-              {requestPath !== '/' && (
-                <tr>
-                  <td class="col-name">
-                    <a href="..">
-                      <Fragment set:html={Up} />
-                      <span class="go-up">Up</span>
-                    </a>
-                  </td>
-                  <td class="col-size size" />
-                  <td class="col-modified timestamp hideable" />
-                </tr>
-              )}
-              {entries.map((entry) => (
-                <tr class="file">
-                  <td class="col-name">
-                    <a href={entry.anchor}>
-                      <Icon {entry} />
-                      <span class="name">{
-                        entry.type === 'directory'
-                          ? `${entry.name}/`
-                          : entry.name
-                      }</span>
-                    </a>
-                  </td>
-                  {entry.size !== undefined ? (
-                    <td class="col-size size" data-size={entry.size}>
-                      <div class="sizebar">
-                        <div class="sizebar-bar" />
-                        <div class="sizebar-text">
-                          {entry.humanReadableSize}
-                        </div>
+            )}
+            {entries.map((entry) => (
+              <tr class="file">
+                <td />
+                <td>
+                  <a href={entry.anchor}>
+                    <Icon {entry} />
+                    <span class="name">{
+                      entry.type === 'directory' ? `${entry.name}/` : entry.name
+                    }</span>
+                  </a>
+                </td>
+                {entry.size !== undefined ? (
+                  <td class="size" data-size={entry.size}>
+                    <div class="sizebar">
+                      <div class="sizebar-bar" />
+                      <div class="sizebar-text">
+                        {entry.humanReadableSize}
                       </div>
-                    </td>
-                  ) : <td class="col-size size">&mdash;</td>}
-                  {entry.lastModified ? (
-                    <td class="col-modified timestamp hideable">
-                      <time datetime={entry.lastModified.toISOString()}>
-                        {dateTimeFormatter.format(entry.lastModified)}
-                      </time>
-                    </td>
-                  ) : <td class="col-modified timestamp hideable">&mdash;</td>}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                    </div>
+                  </td>
+                ) : <td class="size">&mdash;</td>}
+                {entry.lastModified ? (
+                  <td class="timestamp hideable">
+                    <time datetime={entry.lastModified.toISOString()}>
+                      {dateTimeFormatter.format(entry.lastModified)}
+                    </time>
+                  </td>
+                ) : <td class="timestamp hideable">&mdash;</td>}
+                <td class="hideable" />
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     ) : (
       <div class="listing">
@@ -284,13 +288,14 @@ const timeAriaSort: AriaSort = sort === 'time' ? sortDirection : undefined;
         <div class="grid">
           {entries.map((entry, index) => (
             <div class="entry">
-              <a href={entry.anchor}>
+              <a
+                href={entry.anchor}
+                title={entry.lastModified?.toISOString()}
+              >
                 {isImage(entry) ? (
                   <img
                     src={entry.anchor}
                     alt=""
-                    width="256"
-                    height="192"
                     loading={index >= 8 ? 'lazy' : undefined}
                     fetchpriority={index === firstImageIndex && index < 8
                       ? 'high'
@@ -328,11 +333,11 @@ const timeAriaSort: AriaSort = sort === 'time' ? sortDirection : undefined;
   // @license magnet:?xt=urn:btih:8e4f440f4c65981c5bf93c76d35135ba5064d8b7&dn=apache-2.0.txt Apache-2.0
   const filterEl = document.querySelector<HTMLInputElement>('#filter');
   const filterStatusEl = document.querySelector<HTMLElement>('#filter-status');
-  const items = Array.from(
-    document.querySelectorAll<HTMLElement>('tr.file, .grid .entry'),
+  const rows = Array.from(
+    document.querySelectorAll<HTMLTableRowElement>('tr.file'),
   );
-  const names = items.map((item) =>
-    item.querySelector('.name')?.textContent?.trim().toLowerCase() ?? ''
+  const names = rows.map((row) =>
+    row.querySelector('.name')?.textContent?.trim().toLowerCase() ?? ''
   );
   let previousQuery: string | undefined;
   let statusTimer: ReturnType<typeof setTimeout> | undefined;
@@ -343,9 +348,9 @@ const timeAriaSort: AriaSort = sort === 'time' ? sortDirection : undefined;
     if (query === previousQuery) return;
     previousQuery = query;
     let visibleCount = 0;
-    items.forEach((item, index) => {
+    rows.forEach((row, index) => {
       const hidden = !names[index].includes(query);
-      if (item.hidden !== hidden) item.hidden = hidden;
+      if (row.hidden !== hidden) row.hidden = hidden;
       if (!hidden) visibleCount++;
     });
 
@@ -353,7 +358,7 @@ const timeAriaSort: AriaSort = sort === 'time' ? sortDirection : undefined;
       clearTimeout(statusTimer);
       statusTimer = setTimeout(() => {
         filterStatusEl.textContent = query
-          ? `${visibleCount} of ${items.length} items shown`
+          ? `${visibleCount} of ${rows.length} items shown`
           : '';
       }, 250);
     }
