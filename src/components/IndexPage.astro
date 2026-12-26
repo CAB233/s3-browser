@@ -25,6 +25,8 @@ interface Props {
   viewParams: ViewParams;
 }
 
+type AriaSort = 'ascending' | 'descending' | undefined;
+
 const { breadCrums, fsListing, requestPath, viewParams } = Astro.props;
 const { layout, sort, order } = viewParams;
 const urlPath = Astro.url.pathname;
@@ -35,6 +37,7 @@ for (const entry of entries) {
   const icon = getIconDefinition(entry);
   iconDefinitions.set(icon.id, icon);
 }
+const firstImageIndex = entries.findIndex((entry) => isImage(entry));
 const dateTimeFormatter = new Intl.DateTimeFormat(undefined, {
   year: 'numeric',
   month: 'numeric',
@@ -43,7 +46,11 @@ const dateTimeFormatter = new Intl.DateTimeFormat(undefined, {
   minute: 'numeric',
   second: 'numeric',
 });
-const getSortIndicator = (field: string, currentSort: string, currentOrder: string): string =>
+const getSortIndicator = (
+  field: string,
+  currentSort: string,
+  currentOrder: string,
+): string =>
   field === currentSort ? (currentOrder === 'asc' ? UpArrow : DownArrow) : '';
 
 // Build URLs for layout toggle
@@ -72,30 +79,49 @@ const timeSortUrl = buildSortUrl(urlPath, viewParams, 'time');
 const nameIndicator = getSortIndicator('name', sort, order);
 const sizeIndicator = getSortIndicator('size', sort, order);
 const timeIndicator = getSortIndicator('time', sort, order);
+
+// Compute aria-sort only for the active sorted column
+const sortDirection: 'ascending' | 'descending' = order === 'desc'
+  ? 'descending'
+  : 'ascending';
+const nameAriaSort: AriaSort = sort === 'name' || sort === 'namedirfirst'
+  ? sortDirection
+  : undefined;
+const sizeAriaSort: AriaSort = sort === 'size' ? sortDirection : undefined;
+const timeAriaSort: AriaSort = sort === 'time' ? sortDirection : undefined;
 ---
 
 <header>
   <div class="wrapper">
-    <div class="breadcrumbs">Folder Path</div>
-    <h1>
-      {breadCrums.map((crumb, index) => {
-        return (
-          (!!index && (
-            <>
-              <a href={crumb.path}>{crumb.name}</a>
-              <span>/</span>
-            </>
-          )) || <a href={crumb.path}>{crumb.name}</a>
-        );
-      })}
-    </h1>
+    <div class="breadcrumbs-label" aria-hidden="true">Folder Path</div>
+    <h1 class="visually-hidden">Index of {requestPath}</h1>
+    <nav class="breadcrumb" aria-label="Breadcrumbs">
+      <ol>
+        {breadCrums.map((crumb, index) => (
+          <li>
+            <a
+              href={crumb.path}
+              aria-current={index === breadCrums.length - 1
+                ? 'page'
+                : undefined}
+            >{crumb.name}</a>
+          </li>
+        ))}
+      </ol>
+    </nav>
   </div>
 </header>
 
 <div class:list={['wrapper', { 'grid-wrapper': layout === 'grid' }]}>
   <main data-view={layout}>
-    <svg class="icon-definitions" xmlns="http://www.w3.org/2000/svg"
-      width="0" height="0" aria-hidden="true" focusable="false">
+    <svg
+      class="icon-definitions"
+      xmlns="http://www.w3.org/2000/svg"
+      width="0"
+      height="0"
+      aria-hidden="true"
+      focusable="false"
+    >
       <defs>
         {Array.from(iconDefinitions.values()).map((icon) => (
           <symbol id={icon.id} viewBox="0 0 24 24">
@@ -119,87 +145,118 @@ const timeIndicator = getSortIndicator('time', sort, order);
         </span>
       </div>
 
+      <search class="filter-container">
+        <label for="filter" class="visually-hidden">
+          Filter files and directories
+        </label>
+        <Fragment set:html={Search} />
+        <input
+          type="search"
+          placeholder="Search"
+          id="filter"
+          value={viewParams.filter}
+          autocorrect="off"
+          autocapitalize="none"
+          spellcheck="false"
+          enterkeyhint="search"
+        />
+        <div id="filter-status" role="status" class="visually-hidden"></div>
+      </search>
+
+      <div class="layout-toggle">
         <a
           href={listUrl}
-          class={`layout ${layout === 'list' ? 'current' : ''}`}
+          class:list={['layout', { current: layout === 'list' }]}
+          aria-current={layout === 'list' ? 'page' : undefined}
         >
           <Fragment set:html={List} />
           List
         </a>
         <a
           href={gridUrl}
-          class={`layout ${layout === 'grid' ? 'current' : ''}`}
+          class:list={['layout', { current: layout === 'grid' }]}
+          aria-current={layout === 'grid' ? 'page' : undefined}
         >
           <Fragment set:html={Grid} />
           Grid
         </a>
+      </div>
     </div>
 
     {layout === 'list' ? (
       <div class="listing">
         <!-- List View -->
-        <table aria-describedby="summary">
-          <thead>
-            <tr>
-              <th></th>
-              <th>
-                <a href={directorySortUrl}
-                  class:list={['icon', { sort: sort !== 'namedirfirst' }]}
-                  aria-label="Sort names with directories first" title="Directories first">
-                  <Fragment set:html={sort === 'namedirfirst' && order === 'desc' ? DownArrow : UpArrow} />
-                </a>
-                <a href={nameSortUrl} class="sort-header">Name<Fragment
-                    set:html={nameIndicator}
-                  /></a>
-                <div class="filter-container">
-                  <Fragment set:html={Search} />
-                  <input type="search" placeholder="Search" id="filter"
-                    aria-label="Filter files and directories" value={viewParams.filter} />
-                </div>
-
-              </th>
-              <th>
-                <a href={sizeSortUrl} class="sort-header">Size<Fragment
-                    set:html={sizeIndicator}
-                  /></a>
-              </th>
-              <th class="hideable">
-                <a href={timeSortUrl} class="sort-header">Modified<Fragment
-                    set:html={timeIndicator}
-                  /></a>
-              </th>
-              <th class="hideable"></th>
-            </tr>
-          </thead>
-          <tbody>
-            {requestPath != '/' && (
+        <div
+          class="table-wrapper"
+          tabindex="0"
+          role="region"
+          aria-labelledby="listing-caption"
+        >
+          <table aria-describedby="summary">
+            <caption id="listing-caption" class="visually-hidden">
+              Files and directories in {requestPath}
+            </caption>
+            <thead>
               <tr>
-                <td />
-                <td>
-                  <a href="..">
-                    <Fragment set:html={Up} />
-                    <span class="go-up">Up</span>
+                <th scope="col" class="col-name" aria-sort={nameAriaSort}>
+                  <a
+                    href={directorySortUrl}
+                    class:list={['icon', { sort: sort !== 'namedirfirst' }]}
+                    aria-label="Sort names with directories first"
+                  >
+                    <Fragment
+                      set:html={sort === 'namedirfirst' && order === 'desc'
+                        ? DownArrow
+                        : UpArrow}
+                    />
                   </a>
-                </td>
-                <td />
-                <td class="hideable" />
-                <td class="hideable" />
+                  <a href={nameSortUrl} class="sort-header">
+                    Name<Fragment set:html={nameIndicator} />
+                  </a>
+                </th>
+                <th scope="col" class="col-size" aria-sort={sizeAriaSort}>
+                  <a href={sizeSortUrl} class="sort-header">
+                    Size<Fragment set:html={sizeIndicator} />
+                  </a>
+                </th>
+                <th
+                  scope="col"
+                  class="col-modified hideable"
+                  aria-sort={timeAriaSort}
+                >
+                  <a href={timeSortUrl} class="sort-header">
+                    Modified<Fragment set:html={timeIndicator} />
+                  </a>
+                </th>
               </tr>
-            )}
-            {entries.map((entry) => {
-              return (
+            </thead>
+            <tbody>
+              {requestPath !== '/' && (
+                <tr>
+                  <td class="col-name">
+                    <a href="..">
+                      <Fragment set:html={Up} />
+                      <span class="go-up">Up</span>
+                    </a>
+                  </td>
+                  <td class="col-size size" />
+                  <td class="col-modified timestamp hideable" />
+                </tr>
+              )}
+              {entries.map((entry) => (
                 <tr class="file">
-                  <td />
-                  <td>
+                  <td class="col-name">
                     <a href={entry.anchor}>
                       <Icon {entry} />
                       <span class="name">{
-                        entry.type === 'directory' ? `${entry.name}/` : entry.name
+                        entry.type === 'directory'
+                          ? `${entry.name}/`
+                          : entry.name
                       }</span>
                     </a>
                   </td>
                   {entry.size !== undefined ? (
-                    <td class="size" data-size={entry.size}>
+                    <td class="col-size size" data-size={entry.size}>
                       <div class="sizebar">
                         <div class="sizebar-bar" />
                         <div class="sizebar-text">
@@ -207,45 +264,52 @@ const timeIndicator = getSortIndicator('time', sort, order);
                         </div>
                       </div>
                     </td>
-                  ) : <td class="size">&mdash;</td>}
-                  {(!!entry.lastModified && (
-                    <td class="timestamp hideable">
-                      <time datetime={entry.lastModified?.toISOString()}>
+                  ) : <td class="col-size size">&mdash;</td>}
+                  {entry.lastModified ? (
+                    <td class="col-modified timestamp hideable">
+                      <time datetime={entry.lastModified.toISOString()}>
                         {dateTimeFormatter.format(entry.lastModified)}
                       </time>
                     </td>
-                  )) || <td class="timestamp hideable">&mdash;</td>}
-                  <td class="hideable" />
+                  ) : <td class="col-modified timestamp hideable">&mdash;</td>}
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     ) : (
-       <div class="listing">
-         <!-- Grid View -->
-         <div class="grid">
-           {entries.map((entry) => {
-             return (
-               <div class="entry">
-                 <a href={entry.anchor} title={entry.lastModified?.toISOString()}>
-                   {isImage(entry) ? (
-                     <img src={entry.anchor} alt="" loading="lazy" decoding="async" />
-                   ) : <Icon {entry} />}
-                   <span class="name">{
-                     entry.type === 'directory' ? `${entry.name}/` : entry.name
-                   }</span>
-                   {entry.type === 'file' && (
-                     <span class="size">{entry.humanReadableSize}</span>
-                   )}
-                 </a>
-               </div>
-             );
-           })}
-         </div>
-       </div>
-     )}
+      <div class="listing">
+        <!-- Grid View -->
+        <div class="grid">
+          {entries.map((entry, index) => (
+            <div class="entry">
+              <a href={entry.anchor}>
+                {isImage(entry) ? (
+                  <img
+                    src={entry.anchor}
+                    alt=""
+                    width="256"
+                    height="192"
+                    loading={index >= 8 ? 'lazy' : undefined}
+                    fetchpriority={index === firstImageIndex && index < 8
+                      ? 'high'
+                      : undefined}
+                    decoding="async"
+                  />
+                ) : <Icon {entry} />}
+                <span class="name">{
+                  entry.type === 'directory' ? `${entry.name}/` : entry.name
+                }</span>
+                {entry.type === 'file' && (
+                  <span class="size">{entry.humanReadableSize}</span>
+                )}
+              </a>
+            </div>
+          ))}
+        </div>
+      </div>
+    )}
   </main>
 </div>
 
@@ -254,7 +318,7 @@ const timeIndicator = getSortIndicator('time', sort, order);
   <a
     rel="noopener noreferrer"
     href="https://www.cloudflare.com"
-    aria-label="cloudflare-logo"
+    aria-label="Cloudflare"
   >
     <Fragment set:html={CF} />
   </a>
@@ -263,28 +327,44 @@ const timeIndicator = getSortIndicator('time', sort, order);
 <script>
   // @license magnet:?xt=urn:btih:8e4f440f4c65981c5bf93c76d35135ba5064d8b7&dn=apache-2.0.txt Apache-2.0
   const filterEl = document.querySelector<HTMLInputElement>('#filter');
-  const rows = Array.from(document.querySelectorAll<HTMLTableRowElement>('tr.file'));
-  const names = rows.map((row) =>
-    row.querySelector('.name')?.textContent?.trim().toLowerCase() ?? ''
+  const filterStatusEl = document.querySelector<HTMLElement>('#filter-status');
+  const items = Array.from(
+    document.querySelectorAll<HTMLElement>('tr.file, .grid .entry'),
   );
-  filterEl?.focus({ preventScroll: true });
+  const names = items.map((item) =>
+    item.querySelector('.name')?.textContent?.trim().toLowerCase() ?? ''
+  );
   let previousQuery: string | undefined;
+  let statusTimer: ReturnType<typeof setTimeout> | undefined;
 
-  function filter(): void {
+  function filter(announce = false): void {
     if (!filterEl) return;
     const query = filterEl.value.trim().toLowerCase();
     if (query === previousQuery) return;
     previousQuery = query;
-    rows.forEach((row, index) => {
+    let visibleCount = 0;
+    items.forEach((item, index) => {
       const hidden = !names[index].includes(query);
-      if (row.hidden !== hidden) row.hidden = hidden;
+      if (item.hidden !== hidden) item.hidden = hidden;
+      if (!hidden) visibleCount++;
     });
+
+    if (announce && filterStatusEl) {
+      clearTimeout(statusTimer);
+      statusTimer = setTimeout(() => {
+        filterStatusEl.textContent = query
+          ? `${visibleCount} of ${items.length} items shown`
+          : '';
+      }, 250);
+    }
   }
 
-  filterEl?.addEventListener('keyup', filter);
-  filter();
+  filterEl?.addEventListener('input', () => filter(true));
+  filter(false);
 
-  const sizeEls = Array.from(document.querySelectorAll<HTMLElement>('.size[data-size]'));
+  const sizeEls = Array.from(
+    document.querySelectorAll<HTMLElement>('.size[data-size]'),
+  );
   const largest = sizeEls.reduce(
     (max, el) => Math.max(max, Number(el.dataset.size)),
     0,

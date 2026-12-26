@@ -19,6 +19,8 @@ const icon = getIconDefinition(Astro.props.entry);
   fill="none"
   stroke-linecap="round"
   stroke-linejoin="round"
+  aria-hidden="true"
+  focusable="false"
 >
   <use href={`#${icon.id}`} />
 </svg>{' '}
