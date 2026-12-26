@@ -63,24 +63,23 @@ export const buildSortUrl = (
   return queryString ? `${basePath}?${queryString}` : basePath;
 };
 
+const nameCollator = new Intl.Collator('en', {
+  numeric: true,
+  sensitivity: 'base',
+});
+
 export const sortEntries = (
   entries: Entry[],
   sort: SortField,
   order: SortOrder,
 ): Entry[] => {
-  const directories = entries.filter((e) => e.type === 'directory');
-  const files = entries.filter((e) => e.type === 'file');
-
   const compareFunc = (a: Entry, b: Entry): number => {
     let result = 0;
 
     switch (sort) {
       case 'namedirfirst':
       case 'name': {
-        result = a.name.localeCompare(b.name, 'en', {
-          numeric: true,
-          sensitivity: 'base',
-        });
+        result = nameCollator.compare(a.name, b.name);
         break;
       }
       case 'size': {
@@ -100,12 +99,15 @@ export const sortEntries = (
     return order === 'desc' ? -result : result;
   };
 
-  if (sort === 'name') return [...entries].sort(compareFunc);
+  if (sort === 'name') return entries.toSorted(compareFunc);
+
+  const directories = entries.filter((e) => e.type === 'directory');
+  const files = entries.filter((e) => e.type === 'file');
 
   // Preserve directory-first ordering for size and time as well.
   return [
-    ...directories.sort(compareFunc),
-    ...files.sort(compareFunc),
+    ...directories.toSorted(compareFunc),
+    ...files.toSorted(compareFunc),
   ];
 };
 

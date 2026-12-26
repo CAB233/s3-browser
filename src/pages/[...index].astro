@@ -3,42 +3,65 @@ import Layout from '../layouts/Layout.astro';
 import IndexPage from '../components/IndexPage.astro';
 import FourOhFour from '../components/FourOhFour.astro';
 import { getBreadcrumb } from '../functions/breadcrumb.ts';
+import type { BreadcrumbEntry } from '../functions/breadcrumb.ts';
 import { shouldBypassCache } from '../functions/cache.ts';
 import { CACHE_BYPASS_PREFIXES } from '../functions/env.ts';
 import { listBucket } from '../functions/s3.ts';
+import type { FSListing } from '../functions/s3.ts';
 import { parseViewParams, sortEntries } from '../functions/sort.ts';
 
-const requestPath = decodeURIComponent(Astro.url.pathname);
-const breadCrums = getBreadcrumb(requestPath);
-const fsListing = await listBucket(requestPath);
-const totalCount = fsListing.numDirectories + fsListing.numFiles;
-if (totalCount === 0) {
-  Astro.response.status = 404;
+let requestPath: string | null = null;
+try {
+  requestPath = decodeURIComponent(Astro.url.pathname);
+} catch (error) {
+  if (!(error instanceof URIError)) {
+    throw error;
+  }
 }
-const title = totalCount > 0 ? `${requestPath}` : '404 - Not Found';
-const viewParams = parseViewParams(Astro.url);
-const sortedEntries = sortEntries(
-  fsListing.entries,
-  viewParams.sort,
-  viewParams.order,
-);
-const sortedFsListing = { ...fsListing, entries: sortedEntries };
 
-if (shouldBypassCache(requestPath, CACHE_BYPASS_PREFIXES)) {
-  Astro.cache.set(false);
-  Astro.response.headers.set('Cache-Control', 'no-store');
-} else if (totalCount > 0) {
-  Astro.cache.set({ maxAge: 30, swr: 60 });
+let breadCrums: BreadcrumbEntry[] = [];
+let sortedFsListing: FSListing | null = null;
+let title = '404 - Not Found';
+const viewParams = parseViewParams(Astro.url);
+
+if (requestPath === null) {
+  Astro.response.status = 400;
+  title = '400 - Bad Request';
+} else {
+  breadCrums = getBreadcrumb(requestPath);
+  const fsListing = await listBucket(requestPath);
+  const totalCount = fsListing.numDirectories + fsListing.numFiles;
+
+  if (totalCount === 0) {
+    Astro.response.status = 404;
+  } else {
+    title = requestPath;
+    const sortedEntries = sortEntries(
+      fsListing.entries,
+      viewParams.sort,
+      viewParams.order,
+    );
+    sortedFsListing = { ...fsListing, entries: sortedEntries };
+  }
+
+  if (shouldBypassCache(requestPath, CACHE_BYPASS_PREFIXES)) {
+    Astro.cache.set(false);
+    Astro.response.headers.set('Cache-Control', 'no-cache');
+  } else if (totalCount > 0) {
+    Astro.cache.set({ maxAge: 30, swr: 60 });
+  }
 }
 ---
 
 <Layout {title}>
-  {(!!totalCount && (
+  {requestPath !== null && sortedFsListing ? (
     <IndexPage
       {breadCrums}
       fsListing={sortedFsListing}
       {requestPath}
       {viewParams}
     />
-  )) || <FourOhFour />}
+  ) : (
+    <FourOhFour />
+  )}
 </Layout>
